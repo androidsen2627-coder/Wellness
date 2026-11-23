@@ -1,0 +1,49 @@
+{
+  "project_info": {
+    "project_number": "368250394216",
+    "firebase_url": "https://wellness-4e5a9-default-rtdb.firebaseio.com",
+    "project_id": "wellness-4e5a9",
+    "storage_bucket": "wellness-4e5a9.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:368250394216:android:172d37e1d7e3e137588ddd",
+        "android_client_info": {
+          "package_name": "com.example.wellness"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyChWocDNKfO6WqQlbPYedX5t1jDpZmuYVo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:368250394216:android:1f7e00f8a95cd61e588ddd",
+        "android_client_info": {
+          "package_name": "com.example.wellness1"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyChWocDNKfO6WqQlbPYedX5t1jDpZmuYVo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
