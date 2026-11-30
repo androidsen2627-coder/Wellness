@@ -1,7 +1,9 @@
 package com.example.wellness1;
 
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import androidx.activity.EdgeToEdge;
@@ -9,10 +11,16 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public class MenuActivity extends AppCompatActivity {
 
@@ -29,8 +37,30 @@ public class MenuActivity extends AppCompatActivity {
 
         TextView tvGreeting = findViewById(R.id.tvGreeting);
         TextView tvDayCount = findViewById(R.id.tvDayCount);
+        StreakGraphView streakGraphView = findViewById(R.id.streakGraphView);
+
+        // Step counter views
+        TextView tvStepCount = findViewById(R.id.tvStepCount);
+        TextView tvStepGoal = findViewById(R.id.tvStepGoal);
+        ProgressBar progressSteps = findViewById(R.id.progressSteps);
+        MaterialButton btnAddSteps = findViewById(R.id.btnAddSteps);
+
+        // Macro food group views
+        TextView tvCarbProgress = findViewById(R.id.tvCarbProgress);
+        ProgressBar progressCarb = findViewById(R.id.progressCarb);
+        MaterialButton btnAddCarb = findViewById(R.id.btnAddCarb);
+
+        TextView tvFatProgress = findViewById(R.id.tvFatProgress);
+        ProgressBar progressFat = findViewById(R.id.progressFat);
+        MaterialButton btnAddFat = findViewById(R.id.btnAddFat);
+
+        TextView tvProteinProgress = findViewById(R.id.tvProteinProgress);
+        ProgressBar progressProtein = findViewById(R.id.progressProtein);
+        MaterialButton btnAddProtein = findViewById(R.id.btnAddProtein);
 
         FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
+        String userId = currentUser != null ? currentUser.getUid() : "guest";
+
         if (currentUser != null) {
             String name = currentUser.getDisplayName();
             if (name == null || name.isEmpty()) {
@@ -49,14 +79,59 @@ public class MenuActivity extends AppCompatActivity {
                 long diffMillis = currentTime - creationTimestamp;
                 long days = diffMillis / (1000L * 60L * 60L * 24L);
                 long activeDays = Math.max(1, days + 1);
-                tvDayCount.setText(String.valueOf(activeDays));
+                tvDayCount.setText("Streak: " + activeDays + " Days");
+                if (streakGraphView != null) {
+                    streakGraphView.setDays(activeDays);
+                }
             } else {
-                tvDayCount.setText("1");
+                tvDayCount.setText("Streak: 1 Day");
+                if (streakGraphView != null) {
+                    streakGraphView.setDays(1);
+                }
             }
         } else {
             tvGreeting.setText("Hello");
-            tvDayCount.setText("1");
+            tvDayCount.setText("Streak: 1 Day");
+            if (streakGraphView != null) {
+                streakGraphView.setDays(1);
+            }
         }
+
+        // Update step UI and macro food group UI from saved preferences
+        updateStepUI(userId, tvStepCount, progressSteps, tvStepGoal);
+        updateMacroUI(userId, tvCarbProgress, progressCarb, tvFatProgress, progressFat, tvProteinProgress, progressProtein);
+
+        btnAddSteps.setOnClickListener(v -> {
+            SharedPreferences prefs = getSharedPreferences("WellnessPrefs", MODE_PRIVATE);
+            int currentSteps = prefs.getInt("current_steps_" + userId, 0);
+            currentSteps += 1000;
+            prefs.edit().putInt("current_steps_" + userId, currentSteps).apply();
+            updateStepUI(userId, tvStepCount, progressSteps, tvStepGoal);
+        });
+
+        btnAddCarb.setOnClickListener(v -> {
+            SharedPreferences prefs = getSharedPreferences("WellnessPrefs", MODE_PRIVATE);
+            int consumed = prefs.getInt("carb_consumed_" + userId, 0);
+            consumed += 25;
+            prefs.edit().putInt("carb_consumed_" + userId, consumed).apply();
+            updateMacroUI(userId, tvCarbProgress, progressCarb, tvFatProgress, progressFat, tvProteinProgress, progressProtein);
+        });
+
+        btnAddFat.setOnClickListener(v -> {
+            SharedPreferences prefs = getSharedPreferences("WellnessPrefs", MODE_PRIVATE);
+            int consumed = prefs.getInt("fat_consumed_" + userId, 0);
+            consumed += 10;
+            prefs.edit().putInt("fat_consumed_" + userId, consumed).apply();
+            updateMacroUI(userId, tvCarbProgress, progressCarb, tvFatProgress, progressFat, tvProteinProgress, progressProtein);
+        });
+
+        btnAddProtein.setOnClickListener(v -> {
+            SharedPreferences prefs = getSharedPreferences("WellnessPrefs", MODE_PRIVATE);
+            int consumed = prefs.getInt("protein_consumed_" + userId, 0);
+            consumed += 20;
+            prefs.edit().putInt("protein_consumed_" + userId, consumed).apply();
+            updateMacroUI(userId, tvCarbProgress, progressCarb, tvFatProgress, progressFat, tvProteinProgress, progressProtein);
+        });
 
         MaterialCardView cardCamera = findViewById(R.id.cardCamera);
         MaterialCardView cardMyFood = findViewById(R.id.cardMyFood);
@@ -69,5 +144,51 @@ public class MenuActivity extends AppCompatActivity {
         cardAi.setOnClickListener(v -> startActivity(new Intent(MenuActivity.this, AiActivity.class)));
         cardProfile.setOnClickListener(v -> startActivity(new Intent(MenuActivity.this, ProfileActivity.class)));
         cardLogOut.setOnClickListener(v -> startActivity(new Intent(MenuActivity.this, LogOutActivity.class)));
+
+        // Setup RecyclerView for Daily Wellness Insights
+        RecyclerView recyclerViewWellness = findViewById(R.id.recyclerViewWellness);
+        recyclerViewWellness.setLayoutManager(new LinearLayoutManager(this));
+        List<WellnessItem> wellnessItems = new ArrayList<>();
+        wellnessItems.add(new WellnessItem("💧", "Hydration Check", "Drink 8 glasses of water daily to maintain peak health."));
+        wellnessItems.add(new WellnessItem("🥗", "Nutrition Log", "Track your meals and monitor calorie intake with AI assistance."));
+        wellnessItems.add(new WellnessItem("🧘", "Mindfulness & Rest", "Take 10 minutes of deep breathing exercises to reduce stress."));
+        wellnessItems.add(new WellnessItem("🏃", "Daily Activity", "Maintain your daily exercise streak for optimal cardiovascular health."));
+        WellnessAdapter wellnessAdapter = new WellnessAdapter(wellnessItems);
+        recyclerViewWellness.setAdapter(wellnessAdapter);
+    }
+
+    private void updateStepUI(String userId, TextView tvStepCount, ProgressBar progressSteps, TextView tvStepGoal) {
+        SharedPreferences prefs = getSharedPreferences("WellnessPrefs", MODE_PRIVATE);
+        int goal = prefs.getInt("step_goal_" + userId, 10000);
+        int steps = prefs.getInt("current_steps_" + userId, 0);
+
+        progressSteps.setMax(goal);
+        progressSteps.setProgress(steps);
+        tvStepCount.setText(steps + " / " + goal);
+        tvStepGoal.setText("Goal: " + goal + " steps");
+    }
+
+    private void updateMacroUI(String userId, TextView tvCarb, ProgressBar barCarb,
+                               TextView tvFat, ProgressBar barFat,
+                               TextView tvProtein, ProgressBar barProtein) {
+        SharedPreferences prefs = getSharedPreferences("WellnessPrefs", MODE_PRIVATE);
+
+        int carbTarget = prefs.getInt("carb_target_" + userId, 250);
+        int carbConsumed = prefs.getInt("carb_consumed_" + userId, 0);
+        barCarb.setMax(carbTarget);
+        barCarb.setProgress(carbConsumed);
+        tvCarb.setText(carbConsumed + " / " + carbTarget + "g");
+
+        int fatTarget = prefs.getInt("fat_target_" + userId, 70);
+        int fatConsumed = prefs.getInt("fat_consumed_" + userId, 0);
+        barFat.setMax(fatTarget);
+        barFat.setProgress(fatConsumed);
+        tvFat.setText(fatConsumed + " / " + fatTarget + "g");
+
+        int proteinTarget = prefs.getInt("protein_target_" + userId, 140);
+        int proteinConsumed = prefs.getInt("protein_consumed_" + userId, 0);
+        barProtein.setMax(proteinTarget);
+        barProtein.setProgress(proteinConsumed);
+        tvProtein.setText(proteinConsumed + " / " + proteinTarget + "g");
     }
 }

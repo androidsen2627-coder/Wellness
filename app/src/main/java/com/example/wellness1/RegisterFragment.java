@@ -102,7 +102,7 @@ public class RegisterFragment extends Fragment {
                                         btnRegister.setEnabled(true);
                                         Toast.makeText(getContext(), "Registration Successful", Toast.LENGTH_SHORT).show();
                                         if (getActivity() != null) {
-                                            Intent intent = new Intent(getActivity(), MenuActivity.class);
+                                            Intent intent = new Intent(getActivity(), PersonActivity.class);
                                             startActivity(intent);
                                             getActivity().finish();
                                         }
@@ -112,7 +112,7 @@ public class RegisterFragment extends Fragment {
                             btnRegister.setEnabled(true);
                             Toast.makeText(getContext(), "Registration Successful", Toast.LENGTH_SHORT).show();
                             if (getActivity() != null) {
-                                Intent intent = new Intent(getActivity(), MenuActivity.class);
+                                Intent intent = new Intent(getActivity(), PersonActivity.class);
                                 startActivity(intent);
                                 getActivity().finish();
                             }
