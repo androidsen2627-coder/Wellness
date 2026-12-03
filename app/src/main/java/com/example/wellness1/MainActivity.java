@@ -1,6 +1,8 @@
 package com.example.wellness1;
 
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 
 import androidx.activity.EdgeToEdge;
@@ -13,6 +15,7 @@ import androidx.viewpager2.widget.ViewPager2;
 import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.tabs.TabLayoutMediator;
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -24,9 +27,21 @@ public class MainActivity extends AppCompatActivity {
 
         mAuth = FirebaseAuth.getInstance();
 
-        // If user is already logged in, redirect to MenuActivity
-        if (mAuth.getCurrentUser() != null) {
-            startActivity(new Intent(MainActivity.this, MenuActivity.class));
+        // If user is already logged in, check if profile details exist
+        FirebaseUser currentUser = mAuth.getCurrentUser();
+        if (currentUser != null) {
+            String userId = currentUser.getUid();
+            SharedPreferences prefs = getSharedPreferences("WellnessPrefs", Context.MODE_PRIVATE);
+            boolean detailsSaved = prefs.getBoolean("person_details_saved_" + userId, false)
+                    || prefs.contains("gender_" + userId);
+
+            Intent intent;
+            if (detailsSaved) {
+                intent = new Intent(MainActivity.this, MenuActivity.class);
+            } else {
+                intent = new Intent(MainActivity.this, PersonActivity.class);
+            }
+            startActivity(intent);
             finish();
             return;
         }

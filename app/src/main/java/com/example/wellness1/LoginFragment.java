@@ -1,6 +1,8 @@
 package com.example.wellness1;
 
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
@@ -16,6 +18,7 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 
 public class LoginFragment extends Fragment {
 
@@ -72,7 +75,18 @@ public class LoginFragment extends Fragment {
                     if (task.isSuccessful()) {
                         Toast.makeText(getContext(), "Login Successful", Toast.LENGTH_SHORT).show();
                         if (getActivity() != null) {
-                            Intent intent = new Intent(getActivity(), MenuActivity.class);
+                            FirebaseUser user = mAuth.getCurrentUser();
+                            String userId = user != null ? user.getUid() : "guest";
+                            SharedPreferences prefs = getActivity().getSharedPreferences("WellnessPrefs", Context.MODE_PRIVATE);
+                            boolean detailsSaved = prefs.getBoolean("person_details_saved_" + userId, false)
+                                    || prefs.contains("gender_" + userId);
+
+                            Intent intent;
+                            if (detailsSaved) {
+                                intent = new Intent(getActivity(), MenuActivity.class);
+                            } else {
+                                intent = new Intent(getActivity(), PersonActivity.class);
+                            }
                             startActivity(intent);
                             getActivity().finish();
                         }

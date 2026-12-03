@@ -6,6 +6,8 @@ import android.os.Bundle;
 import android.text.TextUtils;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
@@ -20,6 +22,8 @@ import com.google.firebase.auth.FirebaseUser;
 public class PersonActivity extends AppCompatActivity {
 
     private EditText etName, etLastName, etWeight, etHeight, etAge, etStepGoal;
+    private RadioGroup rgGender;
+    private RadioButton rbMale, rbFemale;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -34,20 +38,48 @@ public class PersonActivity extends AppCompatActivity {
 
         etName = findViewById(R.id.etPersonName);
         etLastName = findViewById(R.id.etPersonLastName);
+        rgGender = findViewById(R.id.rgPersonGender);
+        rbMale = findViewById(R.id.rbMale);
+        rbFemale = findViewById(R.id.rbFemale);
         etWeight = findViewById(R.id.etPersonWeight);
         etHeight = findViewById(R.id.etPersonHeight);
         etAge = findViewById(R.id.etPersonAge);
         etStepGoal = findViewById(R.id.etPersonStepGoal);
         Button btnSubmitPerson = findViewById(R.id.btnSubmitPerson);
 
-        // Pre-fill name from Firebase user display name (entered during registration)
+        // Pre-fill details if already saved or available from Firebase User
         FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
+        String userId = currentUser != null ? currentUser.getUid() : "guest";
+        SharedPreferences prefs = getSharedPreferences("WellnessPrefs", MODE_PRIVATE);
+
         if (currentUser != null && currentUser.getDisplayName() != null) {
             etName.setText(currentUser.getDisplayName());
+        } else {
+            String savedName = prefs.getString("name_" + userId, "");
+            if (!savedName.isEmpty()) etName.setText(savedName);
         }
 
-        // Set default step goal suggestion
-        etStepGoal.setText("10000");
+        String savedLastName = prefs.getString("last_name_" + userId, "");
+        if (!savedLastName.isEmpty()) etLastName.setText(savedLastName);
+
+        String savedGender = prefs.getString("gender_" + userId, "");
+        if ("Male".equalsIgnoreCase(savedGender)) {
+            rbMale.setChecked(true);
+        } else if ("Female".equalsIgnoreCase(savedGender)) {
+            rbFemale.setChecked(true);
+        }
+
+        String savedWeight = prefs.getString("weight_" + userId, "");
+        if (!savedWeight.isEmpty()) etWeight.setText(savedWeight);
+
+        String savedHeight = prefs.getString("height_" + userId, "");
+        if (!savedHeight.isEmpty()) etHeight.setText(savedHeight);
+
+        String savedAge = prefs.getString("age_" + userId, "");
+        if (!savedAge.isEmpty()) etAge.setText(savedAge);
+
+        int savedGoal = prefs.getInt("step_goal_" + userId, 10000);
+        etStepGoal.setText(String.valueOf(savedGoal));
 
         btnSubmitPerson.setOnClickListener(v -> savePersonAndContinue());
     }
@@ -55,6 +87,7 @@ public class PersonActivity extends AppCompatActivity {
     private void savePersonAndContinue() {
         String name = etName.getText().toString().trim();
         String lastName = etLastName.getText().toString().trim();
+        int selectedGenderId = rgGender.getCheckedRadioButtonId();
         String weight = etWeight.getText().toString().trim();
         String height = etHeight.getText().toString().trim();
         String age = etAge.getText().toString().trim();
@@ -70,6 +103,12 @@ public class PersonActivity extends AppCompatActivity {
             etLastName.requestFocus();
             return;
         }
+        if (selectedGenderId == -1) {
+            Toast.makeText(this, "Please select Male or Female", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String gender = selectedGenderId == R.id.rbMale ? "Male" : "Female";
+
         if (TextUtils.isEmpty(weight)) {
             etWeight.setError("Weight is required");
             etWeight.requestFocus();
@@ -117,8 +156,9 @@ public class PersonActivity extends AppCompatActivity {
             if (ageNum <= 0) ageNum = 25;
         } catch (NumberFormatException ignored) {}
 
-        // Dynamically calculate food group targets tailored to the user's details (Weight, Height, Age, Step Goal)
-        double bmr = (10.0 * weightNum) + (6.25 * heightNum) - (5.0 * ageNum) + 5.0;
+        // Dynamically calculate food group targets tailored to the user's details (Weight, Height, Age, Gender, Step Goal)
+        double genderAdjustment = "Female".equalsIgnoreCase(gender) ? -161.0 : 5.0;
+        double bmr = (10.0 * weightNum) + (6.25 * heightNum) - (5.0 * ageNum) + genderAdjustment;
         double activityMultiplier = 1.2;
         if (stepGoal >= 10000) {
             activityMultiplier = 1.55;
@@ -135,7 +175,7 @@ public class PersonActivity extends AppCompatActivity {
         int remainingCaloriesForCarbs = (int) tdee - (proteinCalories + fatCalories);
         int carbTarget = Math.max(100, remainingCaloriesForCarbs / 4);
 
-        Person person = new Person(name, lastName, weight, height, age, stepGoal);
+        Person person = new Person(name, lastName, gender, weight, height, age, stepGoal);
 
         FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
         String userId = currentUser != null ? currentUser.getUid() : "guest";
@@ -144,6 +184,7 @@ public class PersonActivity extends AppCompatActivity {
         prefs.edit()
                 .putString("name_" + userId, person.getName())
                 .putString("last_name_" + userId, person.getLastName())
+                .putString("gender_" + userId, person.getGender())
                 .putString("weight_" + userId, person.getWeight())
                 .putString("height_" + userId, person.getHeight())
                 .putString("age_" + userId, person.getAge())
@@ -151,6 +192,7 @@ public class PersonActivity extends AppCompatActivity {
                 .putInt("carb_target_" + userId, carbTarget)
                 .putInt("fat_target_" + userId, fatTarget)
                 .putInt("protein_target_" + userId, proteinTarget)
+                .putBoolean("person_details_saved_" + userId, true)
                 .apply();
 
         Toast.makeText(this, "Personal details & customized food goals calculated!", Toast.LENGTH_SHORT).show();

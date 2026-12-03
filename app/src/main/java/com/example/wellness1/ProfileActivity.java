@@ -30,6 +30,7 @@ public class ProfileActivity extends AppCompatActivity {
         TextView tvProfileName = findViewById(R.id.tvProfileName);
         TextView tvProfileEmail = findViewById(R.id.tvProfileEmail);
         TextView tvProfileLastName = findViewById(R.id.tvProfileLastName);
+        TextView tvProfileGender = findViewById(R.id.tvProfileGender);
         TextView tvProfileWeight = findViewById(R.id.tvProfileWeight);
         TextView tvProfileHeight = findViewById(R.id.tvProfileHeight);
         TextView tvProfileAge = findViewById(R.id.tvProfileAge);
@@ -51,16 +52,18 @@ public class ProfileActivity extends AppCompatActivity {
         String defaultName = currentUser != null && currentUser.getDisplayName() != null ? currentUser.getDisplayName() : "User";
         String name = prefs.getString("name_" + userId, defaultName);
         String lastName = prefs.getString("last_name_" + userId, "Not set");
+        String gender = prefs.getString("gender_" + userId, "Not set");
         String weight = prefs.getString("weight_" + userId, "Not set");
         String height = prefs.getString("height_" + userId, "Not set");
         String age = prefs.getString("age_" + userId, "Not set");
         int steps = prefs.getInt("current_steps_" + userId, 0);
         int goal = prefs.getInt("step_goal_" + userId, 10000);
 
-        Person person = new Person(name, lastName, weight, height, age, goal);
+        Person person = new Person(name, lastName, gender, weight, height, age, goal);
 
         tvProfileName.setText(person.getName());
         tvProfileLastName.setText(person.getLastName());
+        tvProfileGender.setText(person.getGender());
         tvProfileWeight.setText(person.getWeight().equals("Not set") ? "Not set" : person.getWeight() + " kg");
         tvProfileHeight.setText(person.getHeight().equals("Not set") ? "Not set" : person.getHeight() + " cm");
         tvProfileAge.setText(person.getAge().equals("Not set") ? "Not set" : person.getAge() + " years");
