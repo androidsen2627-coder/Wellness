@@ -1,13 +1,17 @@
 package com.example.wellness1;
 
 public class Person {
-    private final String name;
-    private final String lastName;
-    private final String gender;
-    private final String weight;
-    private final String height;
-    private final String age;
-    private final int stepGoal;
+    private String name;
+    private String lastName;
+    private String gender;
+    private String weight;
+    private String height;
+    private String age;
+    private int stepGoal;
+
+    public Person() {
+        // Default constructor required for Firebase
+    }
 
     public Person(String name, String lastName, String gender, String weight, String height, String age, int stepGoal) {
         this.name = name;

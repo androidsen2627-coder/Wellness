@@ -45,6 +45,12 @@ public class MenuActivity extends AppCompatActivity {
         ProgressBar progressSteps = findViewById(R.id.progressSteps);
         MaterialButton btnAddSteps = findViewById(R.id.btnAddSteps);
 
+        // Calorie target views
+        TextView tvCalorieProgress = findViewById(R.id.tvCalorieProgress);
+        TextView tvCalorieGoal = findViewById(R.id.tvCalorieGoal);
+        ProgressBar progressCalorie = findViewById(R.id.progressCalorie);
+        MaterialButton btnAddCalorie = findViewById(R.id.btnAddCalorie);
+
         // Macro food group views
         TextView tvCarbProgress = findViewById(R.id.tvCarbProgress);
         ProgressBar progressCarb = findViewById(R.id.progressCarb);
@@ -97,8 +103,9 @@ public class MenuActivity extends AppCompatActivity {
             }
         }
 
-        // Update step UI and macro food group UI from saved preferences
+        // Update UI from saved preferences
         updateStepUI(userId, tvStepCount, progressSteps, tvStepGoal);
+        updateCalorieUI(userId, tvCalorieProgress, progressCalorie, tvCalorieGoal);
         updateMacroUI(userId, tvCarbProgress, progressCarb, tvFatProgress, progressFat, tvProteinProgress, progressProtein);
 
         btnAddSteps.setOnClickListener(v -> {
@@ -109,28 +116,51 @@ public class MenuActivity extends AppCompatActivity {
             updateStepUI(userId, tvStepCount, progressSteps, tvStepGoal);
         });
 
+        btnAddCalorie.setOnClickListener(v -> {
+            SharedPreferences prefs = getSharedPreferences("WellnessPrefs", MODE_PRIVATE);
+            int consumed = prefs.getInt("calorie_consumed_" + userId, 0);
+            consumed += 250;
+            prefs.edit().putInt("calorie_consumed_" + userId, consumed).apply();
+            updateCalorieUI(userId, tvCalorieProgress, progressCalorie, tvCalorieGoal);
+        });
+
         btnAddCarb.setOnClickListener(v -> {
             SharedPreferences prefs = getSharedPreferences("WellnessPrefs", MODE_PRIVATE);
             int consumed = prefs.getInt("carb_consumed_" + userId, 0);
             consumed += 25;
-            prefs.edit().putInt("carb_consumed_" + userId, consumed).apply();
+            int calorieConsumed = prefs.getInt("calorie_consumed_" + userId, 0) + 100;
+            prefs.edit()
+                    .putInt("carb_consumed_" + userId, consumed)
+                    .putInt("calorie_consumed_" + userId, calorieConsumed)
+                    .apply();
             updateMacroUI(userId, tvCarbProgress, progressCarb, tvFatProgress, progressFat, tvProteinProgress, progressProtein);
+            updateCalorieUI(userId, tvCalorieProgress, progressCalorie, tvCalorieGoal);
         });
 
         btnAddFat.setOnClickListener(v -> {
             SharedPreferences prefs = getSharedPreferences("WellnessPrefs", MODE_PRIVATE);
             int consumed = prefs.getInt("fat_consumed_" + userId, 0);
             consumed += 10;
-            prefs.edit().putInt("fat_consumed_" + userId, consumed).apply();
+            int calorieConsumed = prefs.getInt("calorie_consumed_" + userId, 0) + 90;
+            prefs.edit()
+                    .putInt("fat_consumed_" + userId, consumed)
+                    .putInt("calorie_consumed_" + userId, calorieConsumed)
+                    .apply();
             updateMacroUI(userId, tvCarbProgress, progressCarb, tvFatProgress, progressFat, tvProteinProgress, progressProtein);
+            updateCalorieUI(userId, tvCalorieProgress, progressCalorie, tvCalorieGoal);
         });
 
         btnAddProtein.setOnClickListener(v -> {
             SharedPreferences prefs = getSharedPreferences("WellnessPrefs", MODE_PRIVATE);
             int consumed = prefs.getInt("protein_consumed_" + userId, 0);
             consumed += 20;
-            prefs.edit().putInt("protein_consumed_" + userId, consumed).apply();
+            int calorieConsumed = prefs.getInt("calorie_consumed_" + userId, 0) + 80;
+            prefs.edit()
+                    .putInt("protein_consumed_" + userId, consumed)
+                    .putInt("calorie_consumed_" + userId, calorieConsumed)
+                    .apply();
             updateMacroUI(userId, tvCarbProgress, progressCarb, tvFatProgress, progressFat, tvProteinProgress, progressProtein);
+            updateCalorieUI(userId, tvCalorieProgress, progressCalorie, tvCalorieGoal);
         });
 
         MaterialCardView cardCamera = findViewById(R.id.cardCamera);
@@ -168,24 +198,35 @@ public class MenuActivity extends AppCompatActivity {
         tvStepGoal.setText("Goal: " + goal + " steps");
     }
 
+    private void updateCalorieUI(String userId, TextView tvCalorieProgress, ProgressBar progressCalorie, TextView tvCalorieGoal) {
+        SharedPreferences prefs = getSharedPreferences("WellnessPrefs", MODE_PRIVATE);
+        int calorieTarget = prefs.getInt("calorie_target_" + userId, 2100);
+        int calorieConsumed = prefs.getInt("calorie_consumed_" + userId, 0);
+
+        progressCalorie.setMax(calorieTarget);
+        progressCalorie.setProgress(calorieConsumed);
+        tvCalorieProgress.setText(calorieConsumed + " / " + calorieTarget + " kcal");
+        tvCalorieGoal.setText("Goal: " + calorieTarget + " kcal");
+    }
+
     private void updateMacroUI(String userId, TextView tvCarb, ProgressBar barCarb,
                                TextView tvFat, ProgressBar barFat,
                                TextView tvProtein, ProgressBar barProtein) {
         SharedPreferences prefs = getSharedPreferences("WellnessPrefs", MODE_PRIVATE);
 
-        int carbTarget = prefs.getInt("carb_target_" + userId, 250);
+        int carbTarget = prefs.getInt("carb_target_" + userId, 289);
         int carbConsumed = prefs.getInt("carb_consumed_" + userId, 0);
         barCarb.setMax(carbTarget);
         barCarb.setProgress(carbConsumed);
         tvCarb.setText(carbConsumed + " / " + carbTarget + "g");
 
-        int fatTarget = prefs.getInt("fat_target_" + userId, 70);
+        int fatTarget = prefs.getInt("fat_target_" + userId, 64);
         int fatConsumed = prefs.getInt("fat_consumed_" + userId, 0);
         barFat.setMax(fatTarget);
         barFat.setProgress(fatConsumed);
         tvFat.setText(fatConsumed + " / " + fatTarget + "g");
 
-        int proteinTarget = prefs.getInt("protein_target_" + userId, 140);
+        int proteinTarget = prefs.getInt("protein_target_" + userId, 118);
         int proteinConsumed = prefs.getInt("protein_consumed_" + userId, 0);
         barProtein.setMax(proteinTarget);
         barProtein.setProgress(proteinConsumed);

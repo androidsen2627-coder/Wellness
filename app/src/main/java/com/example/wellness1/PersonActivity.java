@@ -18,6 +18,9 @@ import androidx.core.view.WindowInsetsCompat;
 
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.auth.UserProfileChangeRequest;
+import com.google.firebase.database.DatabaseReference;
+import com.google.firebase.database.FirebaseDatabase;
 
 public class PersonActivity extends AppCompatActivity {
 
@@ -138,47 +141,64 @@ public class PersonActivity extends AppCompatActivity {
             stepGoal = 10000;
         }
 
-        double weightNum = 70.0;
-        double heightNum = 175.0;
-        int ageNum = 25;
-        try {
-            weightNum = Double.parseDouble(weight);
-            if (weightNum <= 0) weightNum = 70.0;
-        } catch (NumberFormatException ignored) {}
-
-        try {
-            heightNum = Double.parseDouble(height);
-            if (heightNum <= 0) heightNum = 175.0;
-        } catch (NumberFormatException ignored) {}
-
+        int ageNum = 18;
         try {
             ageNum = Integer.parseInt(age);
-            if (ageNum <= 0) ageNum = 25;
+            if (ageNum <= 0) ageNum = 18;
         } catch (NumberFormatException ignored) {}
 
-        // Dynamically calculate food group targets tailored to the user's details (Weight, Height, Age, Gender, Step Goal)
-        double genderAdjustment = "Female".equalsIgnoreCase(gender) ? -161.0 : 5.0;
-        double bmr = (10.0 * weightNum) + (6.25 * heightNum) - (5.0 * ageNum) + genderAdjustment;
-        double activityMultiplier = 1.2;
-        if (stepGoal >= 10000) {
-            activityMultiplier = 1.55;
-        } else if (stepGoal >= 5000) {
-            activityMultiplier = 1.375;
+        boolean isFemale = "Female".equalsIgnoreCase(gender);
+
+        // 1. Calculate population reference midpoint calories based on age & gender
+        int midpointCalories;
+        if (ageNum < 14) {
+            midpointCalories = isFemale ? 1800 : 2000;
+        } else if (ageNum <= 18) {
+            midpointCalories = isFemale ? 2100 : 2500;
+        } else if (ageNum <= 50) {
+            midpointCalories = isFemale ? 2000 : 2500;
+        } else {
+            midpointCalories = isFemale ? 1800 : 2200;
         }
-        double tdee = bmr * activityMultiplier;
 
-        int proteinTarget = (int) (weightNum * 2.0); // 2g protein per kg of body weight
-        int fatCalories = (int) (tdee * 0.25);       // 25% of calories from healthy fats
-        int fatTarget = fatCalories / 9;
+        // 2. Calculate macronutrients in grams from midpoint calories using standard percentages:
+        // - Carbohydrates: 55% of total calories (4 kcal/g)
+        // - Fats: 27.5% of total calories (9 kcal/g)
+        // - Proteins: 22.5% of total calories (4 kcal/g)
+        int carbTarget = (int) Math.round((midpointCalories * 0.55) / 4.0);
+        int fatTarget = (int) Math.round((midpointCalories * 0.275) / 9.0);
+        int proteinTarget = (int) Math.round((midpointCalories * 0.225) / 4.0);
 
-        int proteinCalories = proteinTarget * 4;
-        int remainingCaloriesForCarbs = (int) tdee - (proteinCalories + fatCalories);
-        int carbTarget = Math.max(100, remainingCaloriesForCarbs / 4);
+        // 3. Calculate total macronutrients in grams (Carbs + Fats + Proteins)
+        int totalMacroTarget = carbTarget + fatTarget + proteinTarget;
 
         Person person = new Person(name, lastName, gender, weight, height, age, stepGoal);
 
         FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
         String userId = currentUser != null ? currentUser.getUid() : "guest";
+
+        if (currentUser != null) {
+            // Update name in Firebase Authentication profile
+            UserProfileChangeRequest profileUpdates = new UserProfileChangeRequest.Builder()
+                    .setDisplayName(name)
+                    .build();
+            currentUser.updateProfile(profileUpdates);
+
+            // Save user details and population-based nutrition targets in Firebase Realtime Database under UID
+            DatabaseReference userRef = FirebaseDatabase.getInstance().getReference("users").child(userId);
+            userRef.child("name").setValue(name);
+            userRef.child("lastName").setValue(lastName);
+            userRef.child("gender").setValue(gender);
+            userRef.child("weight").setValue(weight);
+            userRef.child("height").setValue(height);
+            userRef.child("age").setValue(age);
+            userRef.child("stepGoal").setValue(stepGoal);
+            userRef.child("midpointCalories").setValue(midpointCalories);
+            userRef.child("carbTarget").setValue(carbTarget);
+            userRef.child("fatTarget").setValue(fatTarget);
+            userRef.child("proteinTarget").setValue(proteinTarget);
+            userRef.child("totalMacroTarget").setValue(totalMacroTarget);
+        }
 
         SharedPreferences prefs = getSharedPreferences("WellnessPrefs", MODE_PRIVATE);
         prefs.edit()
@@ -189,9 +209,11 @@ public class PersonActivity extends AppCompatActivity {
                 .putString("height_" + userId, person.getHeight())
                 .putString("age_" + userId, person.getAge())
                 .putInt("step_goal_" + userId, person.getStepGoal())
+                .putInt("calorie_target_" + userId, midpointCalories)
                 .putInt("carb_target_" + userId, carbTarget)
                 .putInt("fat_target_" + userId, fatTarget)
                 .putInt("protein_target_" + userId, proteinTarget)
+                .putInt("total_macro_target_" + userId, totalMacroTarget)
                 .putBoolean("person_details_saved_" + userId, true)
                 .apply();
 
