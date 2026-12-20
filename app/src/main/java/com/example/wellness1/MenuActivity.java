@@ -103,10 +103,10 @@ public class MenuActivity extends AppCompatActivity {
             }
         }
 
-        // Update UI from saved preferences
-        updateStepUI(userId, tvStepCount, progressSteps, tvStepGoal);
-        updateCalorieUI(userId, tvCalorieProgress, progressCalorie, tvCalorieGoal);
-        updateMacroUI(userId, tvCarbProgress, progressCarb, tvFatProgress, progressFat, tvProteinProgress, progressProtein);
+        // Check daily reset (midnight 00:00) and sync with Firebase Realtime Database
+        NutritionSyncManager.checkDailyResetAndSync(this, () -> {
+            updateAllNutritionUI(userId);
+        });
 
         btnAddSteps.setOnClickListener(v -> {
             SharedPreferences prefs = getSharedPreferences("WellnessPrefs", MODE_PRIVATE);
@@ -122,6 +122,7 @@ public class MenuActivity extends AppCompatActivity {
             consumed += 250;
             prefs.edit().putInt("calorie_consumed_" + userId, consumed).apply();
             updateCalorieUI(userId, tvCalorieProgress, progressCalorie, tvCalorieGoal);
+            NutritionSyncManager.pushNutritionToFirebase(MenuActivity.this, userId);
         });
 
         btnAddCarb.setOnClickListener(v -> {
@@ -135,6 +136,7 @@ public class MenuActivity extends AppCompatActivity {
                     .apply();
             updateMacroUI(userId, tvCarbProgress, progressCarb, tvFatProgress, progressFat, tvProteinProgress, progressProtein);
             updateCalorieUI(userId, tvCalorieProgress, progressCalorie, tvCalorieGoal);
+            NutritionSyncManager.pushNutritionToFirebase(MenuActivity.this, userId);
         });
 
         btnAddFat.setOnClickListener(v -> {
@@ -148,6 +150,7 @@ public class MenuActivity extends AppCompatActivity {
                     .apply();
             updateMacroUI(userId, tvCarbProgress, progressCarb, tvFatProgress, progressFat, tvProteinProgress, progressProtein);
             updateCalorieUI(userId, tvCalorieProgress, progressCalorie, tvCalorieGoal);
+            NutritionSyncManager.pushNutritionToFirebase(MenuActivity.this, userId);
         });
 
         btnAddProtein.setOnClickListener(v -> {
@@ -161,6 +164,7 @@ public class MenuActivity extends AppCompatActivity {
                     .apply();
             updateMacroUI(userId, tvCarbProgress, progressCarb, tvFatProgress, progressFat, tvProteinProgress, progressProtein);
             updateCalorieUI(userId, tvCalorieProgress, progressCalorie, tvCalorieGoal);
+            NutritionSyncManager.pushNutritionToFirebase(MenuActivity.this, userId);
         });
 
         MaterialCardView cardCamera = findViewById(R.id.cardCamera);
@@ -185,6 +189,37 @@ public class MenuActivity extends AppCompatActivity {
         wellnessItems.add(new WellnessItem("🏃", "Daily Activity", "Maintain your daily exercise streak for optimal cardiovascular health."));
         WellnessAdapter wellnessAdapter = new WellnessAdapter(wellnessItems);
         recyclerViewWellness.setAdapter(wellnessAdapter);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
+        String userId = currentUser != null ? currentUser.getUid() : "guest";
+
+        // Recalculate totals from logged food items and update UI every time menu resumes
+        NutritionSyncManager.recalculateAndSyncNutrition(this, userId);
+        updateAllNutritionUI(userId);
+    }
+
+    private void updateAllNutritionUI(String userId) {
+        TextView tvStepCount = findViewById(R.id.tvStepCount);
+        ProgressBar progressSteps = findViewById(R.id.progressSteps);
+        TextView tvStepGoal = findViewById(R.id.tvStepGoal);
+        updateStepUI(userId, tvStepCount, progressSteps, tvStepGoal);
+
+        TextView tvCalorieProgress = findViewById(R.id.tvCalorieProgress);
+        ProgressBar progressCalorie = findViewById(R.id.progressCalorie);
+        TextView tvCalorieGoal = findViewById(R.id.tvCalorieGoal);
+        updateCalorieUI(userId, tvCalorieProgress, progressCalorie, tvCalorieGoal);
+
+        TextView tvCarbProgress = findViewById(R.id.tvCarbProgress);
+        ProgressBar progressCarb = findViewById(R.id.progressCarb);
+        TextView tvFatProgress = findViewById(R.id.tvFatProgress);
+        ProgressBar progressFat = findViewById(R.id.progressFat);
+        TextView tvProteinProgress = findViewById(R.id.tvProteinProgress);
+        ProgressBar progressProtein = findViewById(R.id.progressProtein);
+        updateMacroUI(userId, tvCarbProgress, progressCarb, tvFatProgress, progressFat, tvProteinProgress, progressProtein);
     }
 
     private void updateStepUI(String userId, TextView tvStepCount, ProgressBar progressSteps, TextView tvStepGoal) {

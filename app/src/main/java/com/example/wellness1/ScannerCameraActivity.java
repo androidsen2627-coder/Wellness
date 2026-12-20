@@ -1,10 +1,10 @@
 package com.example.wellness1;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
@@ -42,10 +42,9 @@ public class ScannerCameraActivity extends AppCompatActivity {
         btnBack.setOnClickListener(v -> finish());
 
         btnCapture.setOnClickListener(v -> {
-            String msg = (mode != null && mode.equals(CameraActivity.MODE_PRODUCT_LABEL))
-                    ? "Product label captured & scanned successfully!"
-                    : "Food captured & analyzed successfully!";
-            Toast.makeText(ScannerCameraActivity.this, msg, Toast.LENGTH_LONG).show();
+            Intent intent = new Intent(ScannerCameraActivity.this, FoodNutritionActivity.class);
+            intent.putExtra(CameraActivity.EXTRA_CAMERA_MODE, mode);
+            startActivity(intent);
             finish();
         });
     }

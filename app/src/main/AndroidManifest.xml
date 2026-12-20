@@ -36,6 +36,9 @@
             android:name=".ScannerCameraActivity"
             android:exported="false" />
         <activity
+            android:name=".FoodNutritionActivity"
+            android:exported="false" />
+        <activity
             android:name=".MyFoodActivity"
             android:exported="false" />
         <activity
