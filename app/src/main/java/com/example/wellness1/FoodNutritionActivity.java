@@ -153,6 +153,12 @@ public class FoodNutritionActivity extends AppCompatActivity {
                 Toast.makeText(FoodNutritionActivity.this, "המאכל נוסף בהצלחה!", Toast.LENGTH_SHORT).show();
             }
 
+            // Flag goal check for MenuActivity resume
+            getSharedPreferences("WellnessPrefs", MODE_PRIVATE)
+                    .edit()
+                    .putBoolean("check_goals_on_resume_" + userId, true)
+                    .apply();
+
             // Recalculate and update all nutrition meters in MenuActivity & sync with Firebase
             NutritionSyncManager.recalculateAndSyncNutrition(FoodNutritionActivity.this, userId);
 

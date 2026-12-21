@@ -35,6 +35,14 @@ public class MenuActivity extends AppCompatActivity {
             return insets;
         });
 
+        // Schedule daily 8:00 AM motivation alarm & request notification permissions on Android 13+
+        DailyMotivationReceiver.scheduleDaily8AmAlarm(this);
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 101);
+            }
+        }
+
         TextView tvGreeting = findViewById(R.id.tvGreeting);
         TextView tvDayCount = findViewById(R.id.tvDayCount);
         StreakGraphView streakGraphView = findViewById(R.id.streakGraphView);
@@ -78,29 +86,28 @@ public class MenuActivity extends AppCompatActivity {
                 }
             }
             tvGreeting.setText("Hello, " + name);
-
-            if (currentUser.getMetadata() != null) {
-                long creationTimestamp = currentUser.getMetadata().getCreationTimestamp();
-                long currentTime = System.currentTimeMillis();
-                long diffMillis = currentTime - creationTimestamp;
-                long days = diffMillis / (1000L * 60L * 60L * 24L);
-                long activeDays = Math.max(1, days + 1);
-                tvDayCount.setText("Streak: " + activeDays + " Days");
-                if (streakGraphView != null) {
-                    streakGraphView.setDays(activeDays);
-                }
-            } else {
-                tvDayCount.setText("Streak: 1 Day");
-                if (streakGraphView != null) {
-                    streakGraphView.setDays(1);
-                }
-            }
         } else {
             tvGreeting.setText("Hello");
-            tvDayCount.setText("Streak: 1 Day");
-            if (streakGraphView != null) {
-                streakGraphView.setDays(1);
-            }
+        }
+
+        // Streak calculation using SharedPreferences:
+        // Save the start time when the user first uses the app, and count days continuously.
+        SharedPreferences prefs = getSharedPreferences("WellnessPrefs", MODE_PRIVATE);
+        long streakStartTime = prefs.getLong("streak_start_time", 0);
+
+        if (streakStartTime == 0) {
+            streakStartTime = System.currentTimeMillis();
+            prefs.edit().putLong("streak_start_time", streakStartTime).apply();
+        }
+
+        long currentTime = System.currentTimeMillis();
+        long diffMillis = currentTime - streakStartTime;
+        long days = diffMillis / (1000L * 60L * 60L * 24L);
+        long activeDays = Math.max(1, days + 1);
+
+        tvDayCount.setText("Streak: " + activeDays + (activeDays == 1 ? " Day" : " Days"));
+        if (streakGraphView != null) {
+            streakGraphView.setDays(activeDays);
         }
 
         // Check daily reset (midnight 00:00) and sync with Firebase Realtime Database
@@ -109,62 +116,66 @@ public class MenuActivity extends AppCompatActivity {
         });
 
         btnAddSteps.setOnClickListener(v -> {
-            SharedPreferences prefs = getSharedPreferences("WellnessPrefs", MODE_PRIVATE);
-            int currentSteps = prefs.getInt("current_steps_" + userId, 0);
+            SharedPreferences p = getSharedPreferences("WellnessPrefs", MODE_PRIVATE);
+            int currentSteps = p.getInt("current_steps_" + userId, 0);
             currentSteps += 1000;
-            prefs.edit().putInt("current_steps_" + userId, currentSteps).apply();
+            p.edit().putInt("current_steps_" + userId, currentSteps).apply();
             updateStepUI(userId, tvStepCount, progressSteps, tvStepGoal);
         });
 
         btnAddCalorie.setOnClickListener(v -> {
-            SharedPreferences prefs = getSharedPreferences("WellnessPrefs", MODE_PRIVATE);
-            int consumed = prefs.getInt("calorie_consumed_" + userId, 0);
+            SharedPreferences p = getSharedPreferences("WellnessPrefs", MODE_PRIVATE);
+            int consumed = p.getInt("calorie_consumed_" + userId, 0);
             consumed += 250;
-            prefs.edit().putInt("calorie_consumed_" + userId, consumed).apply();
+            p.edit().putInt("calorie_consumed_" + userId, consumed).apply();
             updateCalorieUI(userId, tvCalorieProgress, progressCalorie, tvCalorieGoal);
             NutritionSyncManager.pushNutritionToFirebase(MenuActivity.this, userId);
+            checkNutrientExceeded(userId, "calorie");
         });
 
         btnAddCarb.setOnClickListener(v -> {
-            SharedPreferences prefs = getSharedPreferences("WellnessPrefs", MODE_PRIVATE);
-            int consumed = prefs.getInt("carb_consumed_" + userId, 0);
+            SharedPreferences p = getSharedPreferences("WellnessPrefs", MODE_PRIVATE);
+            int consumed = p.getInt("carb_consumed_" + userId, 0);
             consumed += 25;
-            int calorieConsumed = prefs.getInt("calorie_consumed_" + userId, 0) + 100;
-            prefs.edit()
+            int calorieConsumed = p.getInt("calorie_consumed_" + userId, 0) + 100;
+            p.edit()
                     .putInt("carb_consumed_" + userId, consumed)
                     .putInt("calorie_consumed_" + userId, calorieConsumed)
                     .apply();
             updateMacroUI(userId, tvCarbProgress, progressCarb, tvFatProgress, progressFat, tvProteinProgress, progressProtein);
             updateCalorieUI(userId, tvCalorieProgress, progressCalorie, tvCalorieGoal);
             NutritionSyncManager.pushNutritionToFirebase(MenuActivity.this, userId);
+            checkNutrientExceeded(userId, "carb");
         });
 
         btnAddFat.setOnClickListener(v -> {
-            SharedPreferences prefs = getSharedPreferences("WellnessPrefs", MODE_PRIVATE);
-            int consumed = prefs.getInt("fat_consumed_" + userId, 0);
+            SharedPreferences p = getSharedPreferences("WellnessPrefs", MODE_PRIVATE);
+            int consumed = p.getInt("fat_consumed_" + userId, 0);
             consumed += 10;
-            int calorieConsumed = prefs.getInt("calorie_consumed_" + userId, 0) + 90;
-            prefs.edit()
+            int calorieConsumed = p.getInt("calorie_consumed_" + userId, 0) + 90;
+            p.edit()
                     .putInt("fat_consumed_" + userId, consumed)
                     .putInt("calorie_consumed_" + userId, calorieConsumed)
                     .apply();
             updateMacroUI(userId, tvCarbProgress, progressCarb, tvFatProgress, progressFat, tvProteinProgress, progressProtein);
             updateCalorieUI(userId, tvCalorieProgress, progressCalorie, tvCalorieGoal);
             NutritionSyncManager.pushNutritionToFirebase(MenuActivity.this, userId);
+            checkNutrientExceeded(userId, "fat");
         });
 
         btnAddProtein.setOnClickListener(v -> {
-            SharedPreferences prefs = getSharedPreferences("WellnessPrefs", MODE_PRIVATE);
-            int consumed = prefs.getInt("protein_consumed_" + userId, 0);
+            SharedPreferences p = getSharedPreferences("WellnessPrefs", MODE_PRIVATE);
+            int consumed = p.getInt("protein_consumed_" + userId, 0);
             consumed += 20;
-            int calorieConsumed = prefs.getInt("calorie_consumed_" + userId, 0) + 80;
-            prefs.edit()
+            int calorieConsumed = p.getInt("calorie_consumed_" + userId, 0) + 80;
+            p.edit()
                     .putInt("protein_consumed_" + userId, consumed)
                     .putInt("calorie_consumed_" + userId, calorieConsumed)
                     .apply();
             updateMacroUI(userId, tvCarbProgress, progressCarb, tvFatProgress, progressFat, tvProteinProgress, progressProtein);
             updateCalorieUI(userId, tvCalorieProgress, progressCalorie, tvCalorieGoal);
             NutritionSyncManager.pushNutritionToFirebase(MenuActivity.this, userId);
+            checkNutrientExceeded(userId, "protein");
         });
 
         MaterialCardView cardCamera = findViewById(R.id.cardCamera);
@@ -200,6 +211,108 @@ public class MenuActivity extends AppCompatActivity {
         // Recalculate totals from logged food items and update UI every time menu resumes
         NutritionSyncManager.recalculateAndSyncNutrition(this, userId);
         updateAllNutritionUI(userId);
+
+        SharedPreferences prefs = getSharedPreferences("WellnessPrefs", MODE_PRIVATE);
+        boolean checkGoals = prefs.getBoolean("check_goals_on_resume_" + userId, false);
+        if (checkGoals) {
+            prefs.edit().putBoolean("check_goals_on_resume_" + userId, false).apply();
+            checkNutrientExceeded(userId, "all");
+        }
+    }
+
+    private void checkNutrientExceeded(String userId, String nutrientType) {
+        SharedPreferences prefs = getSharedPreferences("WellnessPrefs", MODE_PRIVATE);
+
+        int calTarget = prefs.getInt("calorie_target_" + userId, 2100);
+        int calConsumed = prefs.getInt("calorie_consumed_" + userId, 0);
+
+        int carbTarget = prefs.getInt("carb_target_" + userId, 289);
+        int carbConsumed = prefs.getInt("carb_consumed_" + userId, 0);
+
+        int fatTarget = prefs.getInt("fat_target_" + userId, 64);
+        int fatConsumed = prefs.getInt("fat_consumed_" + userId, 0);
+
+        int proteinTarget = prefs.getInt("protein_target_" + userId, 118);
+        int proteinConsumed = prefs.getInt("protein_consumed_" + userId, 0);
+
+        if ("calorie".equals(nutrientType) || "all".equals(nutrientType)) {
+            if (calConsumed > calTarget) {
+                showGoalExceededDialog(
+                        "חריגה מיעד הקלוריות!",
+                        "עברת את יעד הקלוריות היומי שנקבע לך (" + calConsumed + " / " + calTarget + " kcal)! ⚠️\nשים לב לשמור על איזון תזונתי בריא! 💪😊",
+                        "🔥"
+                );
+                return;
+            }
+        }
+
+        if ("carb".equals(nutrientType) || "all".equals(nutrientType)) {
+            if (carbConsumed > carbTarget) {
+                showGoalExceededDialog(
+                        "חריגה מיעד הפחמימות!",
+                        "עברת את יעד הפחמימות היומי שנקבע לך (" + carbConsumed + " / " + carbTarget + "g)! 🍞\nשים לב לצריכת הפחמימות להמשך היום! ⚖️😊",
+                        "🍞"
+                );
+                return;
+            }
+        }
+
+        if ("fat".equals(nutrientType) || "all".equals(nutrientType)) {
+            if (fatConsumed > fatTarget) {
+                showGoalExceededDialog(
+                        "חריגה מיעד השומנים!",
+                        "עברת את יעד השומנים היומי שנקבע לך (" + fatConsumed + " / " + fatTarget + "g)! 🥑\nזכור לשמור על תזונה מאוזנת! 💪😊",
+                        "🥑"
+                );
+                return;
+            }
+        }
+
+        if ("protein".equals(nutrientType) || "all".equals(nutrientType)) {
+            if (proteinConsumed > proteinTarget) {
+                showGoalExceededDialog(
+                        "חריגה מיעד החלבונים!",
+                        "עברת את יעד החלבונים היומי שנקבע לך (" + proteinConsumed + " / " + proteinTarget + "g)! 🥩\nכל הכבוד על החלבון, אך שים לב ליעד היומי! 🎯😊",
+                        "🥩"
+                );
+                return;
+            }
+        }
+
+        if (!"calorie".equals(nutrientType) && calConsumed > calTarget) {
+            showGoalExceededDialog(
+                    "חריגה מיעד הקלוריות!",
+                    "עברת את יעד הקלוריות היומי שנקבע לך (" + calConsumed + " / " + calTarget + " kcal)! ⚠️\nשים לב לשמור על איזון תזונתי בריא! 💪😊",
+                    "🔥"
+            );
+        }
+    }
+
+    private void showGoalExceededDialog(String title, String message, String emoji) {
+        if (isFinishing() || isDestroyed()) return;
+
+        android.app.Dialog dialog = new android.app.Dialog(this);
+        dialog.setContentView(R.layout.dialog_goal_exceeded);
+
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+        }
+
+        TextView tvEmoji = dialog.findViewById(R.id.tvDialogEmoji);
+        TextView tvTitle = dialog.findViewById(R.id.tvDialogTitle);
+        TextView tvMessage = dialog.findViewById(R.id.tvDialogMessage);
+        TextView btnClose = dialog.findViewById(R.id.btnDialogClose);
+        MaterialButton btnOk = dialog.findViewById(R.id.btnDialogOk);
+
+        if (tvEmoji != null && emoji != null) tvEmoji.setText(emoji);
+        if (tvTitle != null && title != null) tvTitle.setText(title);
+        if (tvMessage != null && message != null) tvMessage.setText(message);
+
+        android.view.View.OnClickListener dismissListener = v -> dialog.dismiss();
+        if (btnClose != null) btnClose.setOnClickListener(dismissListener);
+        if (btnOk != null) btnOk.setOnClickListener(dismissListener);
+
+        dialog.show();
     }
 
     private void updateAllNutritionUI(String userId) {
