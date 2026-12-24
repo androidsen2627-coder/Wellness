@@ -1,6 +1,8 @@
 package com.example.wellness1;
 
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
@@ -93,6 +95,17 @@ public class RegisterFragment extends Fragment {
                     if (task.isSuccessful()) {
                         FirebaseUser user = mAuth.getCurrentUser();
                         if (user != null) {
+                            String userId = user.getUid();
+                            android.content.SharedPreferences prefs = getActivity().getSharedPreferences("WellnessPrefs", Context.MODE_PRIVATE);
+                            if (!prefs.getBoolean("first_user_saved", false)) {
+                                prefs.edit()
+                                        .putString("first_user_email", email)
+                                        .putString("first_user_password", password)
+                                        .putString("first_user_uid", userId)
+                                        .putBoolean("first_user_saved", true)
+                                        .apply();
+                            }
+
                             UserProfileChangeRequest profileUpdates = new UserProfileChangeRequest.Builder()
                                     .setDisplayName(name)
                                     .build();

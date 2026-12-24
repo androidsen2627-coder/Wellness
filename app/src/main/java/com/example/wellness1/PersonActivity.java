@@ -49,6 +49,15 @@ public class PersonActivity extends AppCompatActivity {
         etAge = findViewById(R.id.etPersonAge);
         etStepGoal = findViewById(R.id.etPersonStepGoal);
         Button btnSubmitPerson = findViewById(R.id.btnSubmitPerson);
+        Button btnBackToAuth = findViewById(R.id.btnBackToAuth);
+
+        btnBackToAuth.setOnClickListener(v -> {
+            FirebaseAuth.getInstance().signOut();
+            Intent intent = new Intent(PersonActivity.this, MainActivity.class);
+            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            startActivity(intent);
+            finish();
+        });
 
         // Pre-fill details if already saved or available from Firebase User
         FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();

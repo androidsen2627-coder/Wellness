@@ -78,15 +78,17 @@ public class LoginFragment extends Fragment {
                             FirebaseUser user = mAuth.getCurrentUser();
                             String userId = user != null ? user.getUid() : "guest";
                             SharedPreferences prefs = getActivity().getSharedPreferences("WellnessPrefs", Context.MODE_PRIVATE);
-                            boolean detailsSaved = prefs.getBoolean("person_details_saved_" + userId, false)
-                                    || prefs.contains("gender_" + userId);
 
-                            Intent intent;
-                            if (detailsSaved) {
-                                intent = new Intent(getActivity(), MenuActivity.class);
-                            } else {
-                                intent = new Intent(getActivity(), PersonActivity.class);
+                            if (!prefs.getBoolean("first_user_saved", false)) {
+                                prefs.edit()
+                                        .putString("first_user_email", email)
+                                        .putString("first_user_password", password)
+                                        .putString("first_user_uid", userId)
+                                        .putBoolean("first_user_saved", true)
+                                        .apply();
                             }
+
+                            Intent intent = new Intent(getActivity(), MenuActivity.class);
                             startActivity(intent);
                             getActivity().finish();
                         }

@@ -24,8 +24,16 @@ public class LogOutActivity extends AppCompatActivity {
             return insets;
         });
 
-        // Sign out from Firebase and return to MainActivity
+        // Sign out from Firebase and clear first user saved state so log out actually logs out
         FirebaseAuth.getInstance().signOut();
+
+        android.content.SharedPreferences prefs = getSharedPreferences("WellnessPrefs", MODE_PRIVATE);
+        prefs.edit()
+                .remove("first_user_saved")
+                .remove("first_user_email")
+                .remove("first_user_password")
+                .remove("first_user_uid")
+                .apply();
 
         Intent intent = new Intent(LogOutActivity.this, MainActivity.class);
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);

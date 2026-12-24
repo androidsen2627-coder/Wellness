@@ -29,9 +29,39 @@ public class MainActivity extends AppCompatActivity {
 
         // If user is already logged in, check if profile details exist
         FirebaseUser currentUser = mAuth.getCurrentUser();
+        SharedPreferences prefs = getSharedPreferences("WellnessPrefs", Context.MODE_PRIVATE);
+
+        if (currentUser == null && prefs.getBoolean("first_user_saved", false)) {
+            String firstEmail = prefs.getString("first_user_email", "");
+            String firstPassword = prefs.getString("first_user_password", "");
+            if (!firstEmail.isEmpty() && !firstPassword.isEmpty()) {
+                mAuth.signInWithEmailAndPassword(firstEmail, firstPassword)
+                        .addOnCompleteListener(task -> {
+                            FirebaseUser user = mAuth.getCurrentUser();
+                            String userId = user != null ? user.getUid() : prefs.getString("first_user_uid", "");
+                            boolean detailsSaved = prefs.getBoolean("person_details_saved_" + userId, false)
+                                    || prefs.contains("gender_" + userId);
+
+                            Intent intent;
+                            if (detailsSaved) {
+                                intent = new Intent(MainActivity.this, MenuActivity.class);
+                            } else {
+                                intent = new Intent(MainActivity.this, PersonActivity.class);
+                            }
+                            startActivity(intent);
+                            finish();
+                        });
+                return;
+            } else {
+                Intent intent = new Intent(MainActivity.this, MenuActivity.class);
+                startActivity(intent);
+                finish();
+                return;
+            }
+        }
+
         if (currentUser != null) {
             String userId = currentUser.getUid();
-            SharedPreferences prefs = getSharedPreferences("WellnessPrefs", Context.MODE_PRIVATE);
             boolean detailsSaved = prefs.getBoolean("person_details_saved_" + userId, false)
                     || prefs.contains("gender_" + userId);
 
